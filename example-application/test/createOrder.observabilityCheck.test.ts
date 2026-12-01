@@ -84,14 +84,14 @@ describe('Error Handling', () => {
 
     test('When a non-trusted exception is throw, Then the process should exit', async () => {
       //Arrange
-      const orderToAdd = {
+      const oderToAdd = {
         userId: 1,
         productId: 2,
         mode: 'approved',
       };
       processExitStub.restore();
       const processExitListener = sinon.stub(process, 'exit');
-      const errorToThrow = new AppError(
+      const errorTohrow = new AppError(
         'saving-failed',
         'Order could not be saved',
         500,
