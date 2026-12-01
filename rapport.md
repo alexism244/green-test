@@ -40,3 +40,24 @@ Séparation du workflow en 3 jobs : `build` (install + cache), puis `test` et `t
 ### Conclusion
 Sur ce projet, les tests sont courts (~20s) et l'overhead de chaque VM (~30s de checkout + setup + cache + `npm i`) annule le gain du parallélisme. Paralléliser n'est rentable que lorsque les suites de tests sont longues.
 
+---
+
+## 4. Optimisation — Tests conditionnels
+
+### Mise en place
+Ajout de `dorny/paths-filter@v3` dans `build` et de conditions `if:` sur `test` (`example-application/**`) et `test-nestjs` (`recipes/nestjs/**`).
+
+### Comparaison des runs
+| Run | Modification | `build` | `test` | `test-nestjs` | Durée totale |
+| :--- | :--- | :---: | :---: | :---: | :---: |
+| **#6** (`c144746`) | Aucun des 2 dossiers | 24s | *skipped* | *skipped* | **26s** |
+| **#7** (`eda0ba1`) | `recipes/nestjs/` | 23s | *skipped* | 50s | **1m 18s** |
+| **#8** (`35ea52f`) | `example-application/` | 27s | 54s | *skipped* | **1m 27s** |
+| **#9** (`6caec9c`) | Les 2 dossiers | 27s | 63s | 39s | **1m 34s** |
+
+### Conclusion
+- Quand **aucun dossier applicatif** n'est touché, on tombe à **26s** (**-58s** vs exécution parallèle).
+- Quand **1 seul dossier** est modifié, on économise une VM complète (1 job de test skippé).
+- Quand **les 2 dossiers** sont modifiés, tous les jobs tournent (**1m 34s**).
+
+
