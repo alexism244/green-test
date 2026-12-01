@@ -36,7 +36,7 @@ describe('/api', () => {
   describe('GET /hello', () => {
     test('When request, Then should return hello', async () => {
       //Act
-      const getResponse = await axiosAPIClient.get('/hello');
+      const getResponse = await axiosAPIClient.get('/helo');
 
       //Assert
       expect(getResponse).toMatchObject({
