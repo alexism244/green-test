@@ -27,7 +27,12 @@ jobs:
       - run: npm i                                                                                                                       
                                                                                                                                           
   test:                                                                                                                                  
-    needs: build                                                                                                                         
+    needs: build
+
+    rules:
+      - changes:
+          example-application/**
+
     runs-on: ubuntu-latest                                                                                                               
     steps:                                                                                                                               
       - uses: actions/checkout@v4                                                                                                        
@@ -47,7 +52,12 @@ jobs:
       - run: npm test                                                                                                                    
                                                                                                                                           
   test-nestjs:                                                                                                                           
-    needs: build                                                                                                                         
+    needs: build 
+
+    rules:
+      - changes:
+          recipes/nestjs/**
+
     runs-on: ubuntu-latest                                                                                                               
     steps:                                                                                                                               
       - uses: actions/checkout@v4                                                                                                        

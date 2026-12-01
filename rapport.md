@@ -23,3 +23,20 @@ La clé de cache utilise le hash du lockfile :
 key: ${{ runner.os }}-node-${{ hashFiles('**/package-lock.json') }}
 ```
 Si `package-lock.json` change (ajout/mise à jour d'une dépendance), le hash change → nouvelle clé → le cache est régénéré automatiquement.
+
+---
+
+## 3. Optimisation — Exécution parallèle
+
+### Mise en place
+Séparation du workflow en 3 jobs : `build` (install + cache), puis `test` et `test-nestjs` en parallèle avec `needs: build` (commit `d754e96`).
+
+### Résultats (`opti - Exécution parallèle` #4)
+- `build` : **30s**
+- `test` : **50s** | `test-nestjs` : **48s** (en parallèle)
+- **Durée totale** : **1m 24s** (vs **1m 07s** en 1 seul job avec cache → **+17s, aucun gain de temps**).
+- **Temps machine cumulé** : 30s + 50s + 48s = **2m 08s** (presque **2× plus de ressources** consommées).
+
+### Conclusion
+Sur ce projet, les tests sont courts (~20s) et l'overhead de chaque VM (~30s de checkout + setup + cache + `npm i`) annule le gain du parallélisme. Paralléliser n'est rentable que lorsque les suites de tests sont longues.
+
