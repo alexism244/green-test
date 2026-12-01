@@ -1,0 +1,99 @@
+Introduction
+Nous allons cette fois appliquer les principes du Green I.T. à la CI/CD.
+
+Pour cela, nous allons nous baser sur un projet ayant pour vocation à décrire les best practices dans le cadre des tests d'intégration, avec des exemples basés sur une application node.js ; vous le trouverez ici.
+
+Notes :
+
+Dans ce TD, on se base sur un petit repo qui non seulement n'est pas le votre, mais dont la pipeline ne fait pas grand chose. Il a été choisi principalement parce qu'il est intéressant et mérite d'être connu, vous êtes donc invités à lire le readme, au moins en diagonale. Quoi qu'il en soit, l'objectif est de vous faire manipuler les pipelines pour comprendre ce qu'il est possible de faire et comment ; ce sera à vous de voir, dans vos projets pro/perso, comme appliquer ces méthodes pour réduire la consommation et gagner du temps et de l'argent.
+Vous n'êtes pas obligés de vous baser sur le projet proposé ; si vous souhaitez appliquer les méthodes à un projet concret que vous avez (et dont la pipeline fait plus de choses), ne vous gênez pas.
+Récupération du projet
+Forkez le projet (pour pouvoir lancer la pipeline Github Actions inclue)
+Clonez votre fork
+Vérifiez dans la section Actions de votre fork que la pipeline d'origine a bien fonctionné.
+Remplacez, dans le workflow, npm ci par npm i, sinon le cache ne fonctionnera pas car il fera une clean install à chaque run
+Prenez le temps de comprendre le repo :
+Le README est une mine de conseils et d'informations (on ne vous oblige pas à le lire entièrement, mais gardez-le quelque part, ça vous servira forcément à un moment)
+./example-application est un backend Node.js ~complet avec ses tests
+./recipes contient de nombreux tests utilisant différentes bibliothèques, parcourez-les dossiers
+./anti-patterns contient du code commenté qui présente certaines mauvaises pratiques 
+Mesure de base
+Dans le workflow, enlevez la partie sur le cache des node_nodules (on le rajoutera plus tard, mais on a pour l'instant besoin d'une base d'analyse sans optimisation), et notez la durée du build.
+
+Optimisation de la pipeline
+On va désormais voir comment optimiser le workflow. 
+
+Cache
+Remettez la partie que vous aviez enlevée pour conserver en cache les node_modules.
+
+Lancez 2 fois la pipeline et analysez le workflow : Combien de temps prend-il pour la création des node_modules et leur sauvegarde dans le cache la première fois ? Combien de temps est gagné la seconde fois en récupérant directement les infos du cache ?
+
+La pipeline s'assure que les node_modules mis en cache ne soient pas obsolètes. Comment ?
+
+Exécution parallèle
+Séparez les différents runs de tests dans différents job (n'oubliez pas de mettre une dépendance sur le job de build). Combien de temps gagne-t-on en parallélisant les tests ? Il faudrait idéalement comparer également la consommation de ressources, mais ce n'est pas évident à mettre en place sur Github Actions, on va donc s'en passer pour l'instant.
+
+Note : chaque job est exécuté dans un environnement séparé, il faut donc réinstaller toutes les fonctionnalités.
+
+Tests conditionnels
+Ajoutez, pour chaque job, une condition pour le lancer (un changement dans un dossier donné par exemple) et comparez les temps d'exécution du workflow (sans rien modifier et en modifiant des fichiers des dossiers en questions)
+
+Tests progressifs
+On va maintenant mettre en place la stratégie fail-fast : séparez les différents runs de tests dans différents job. Remplacez la dépendance sur le job de build par une dépendance vers le précédent job (sauf pour le premier job de test qui gardera la dépendance sur le build). Modifiez différents tests pour qu'ils échouent et analysez le temps que met la pipeline pour échouer.
+
+Note : Chaque méthode a ses avantages et inconvénients. Dans le cadre de ce cours on ne se concentre que sur les pratiques d'optimisation, mais dans vos projets personnels ou professionnels, d'autres contraintes peuvent par exemple vous empêcher de paralléliser les jobs. L'objectif n'est pas de vous recommander d'appliquer toutes ces méthodes dans chaque workflow mais simplement de vous permettre de voir leurs intérêts pour pouvoir décider au cas par cas lesquelles vous mettrez en place.
+
+Réduction des runs inutiles
+On va dans cette partie s'intéresser aux Triggers, et voir comment limiter l'exécution de tout ou partie de la pipeline.
+
+Pour commencer, dupliquez le workflow actuel :
+
+Gardez l'actuel comme pipeline complète
+L'autre fera office de pipeline rapide (enlevez les tests les plus longs, ajoutez un linter ou d'autres analyses rapides si vous le souhaitez)
+Branch filters
+Utilisez les filtres de branches (branches, branches-ignore) pour ne lancer la pipeline complète qu'en cas de push/PR sur main, et la pipeline rapide aux autres branches. Vérifiez le fonctionnement en pratique.
+
+Gardez en tête que dans une équipe d'une dizaine de devs, chaque gain sur le workflow est démultiplié, et ce chaque jour.
+
+Path filters
+Le workflow de base contient 2 batteries de tests :
+
+npm run test
+npm run test:nestjs
+On va les répartir dans 2 workflows distincts, pour pouvoir ne lancer les tests que sur les parties qui ont changé.
+
+Utilisez paths pour faire en sorte que npm run test ne se déclenche que si example-application/** a été modifié, et que npm run test:nestjs ne tourne que si recipes/nestjs/** a changé.
+
+Testez en ne modifiant que les parties spécifiées, d'abord individuellement puis ensemble.
+
+Combien de temps gagne-t-on sur les tests quand une seule suite tourne ? Quel coût cette séparation engendre-t-elle quand les 2 workflows sont trigger (car un commit touche à plusieurs fichiers) ?
+
+L'idée est de vous donner des pistes pour déterminer quand est-ce que ça vaut le coup de séparer les workflows quitte à refaire les étapes communes.
+
+N'oubliez pas qu'il existe également paths-ignore pour ne pas déclencher de pipeline si certains fichiers/dossiers (README typiquement) ont été modifiés.
+
+Concurrence
+Si vous poussez 3 commits rapidement sur la même branche/PR, la pipeline peut se lancer 3 fois, ce qui n'est évidemment pas pertinent.
+
+On vous demande dans cette partie d'ajouter à vos workflows une gestion de la concurrence, en groupant les workflows sur la même référence (branche ou PR) et en utilisant cancel-in-progress.
+
+À quel moment les 2 premières runs sont annulées ? 
+
+Monitoring
+Dans ce TD, les jobs ne sont lancés qu'à la main, sur les mêmes projets et les mêmes ensembles de tests, donc les résultats sont relativement évidents (ou au moins attendus), mais dans un gros projet complexe, déterminer les éléments qui consomment beaucoup et peuvent être optimisés n'est en général pas simple, c'est pourquoi monitorer les performances et la consommation des workflows est primordial.
+
+Github Actions en local
+On aimerait monitorer les performances et la consommation de l'exécution des workflows Github Actions.
+
+Il est compliqué de mesurer ces métriques quand le workflow est exécuté par Github, mais on peut au moins monitorer l'exécution en lançant le workflow en local. C'est ce que l'on vous propose de faire dans cette section.
+
+Pour lancer les jobs, plusieurs solutions :
+
+Utiliser act
+Convertir le flow Github Actions en un script / docker-compose qui va exécuter les jobs un par un
+Reprenez vos différents workflows (avant et après chaque modification ; il vous suffit de remonter dans vos commits pour récupérer les différentes versions de votre fichier de workflow Github Actions) et exécutez-les un par un en local.
+
+Récupération des données
+Lancer les jobs en local vous donne les droits d'administration et vous permet d'installer ce que vous souhaitez. Intégrez dans chaque workflow un outil de mesure (node-exporter par exemple), récupérez les données de consommation via Prometheus (ou stockez-les dans une DB de votre choix) et affichez-les sur Grafana.
+
+Pensez à comparer avec les résultats obtenus dans la pipeline intiale.

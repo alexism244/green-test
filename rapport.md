@@ -1,0 +1,25 @@
+# Rapport TP — Green IT & CI/CD
+
+## 1. Récupération & Mesure de base
+- Fork + clone du repo et remplacement de `npm ci` par `npm i` dans `.github/workflows/nodejs.yml`.
+- Suppression temporaire du cache `node_modules` (commit `2464413`).
+- **Durée totale sans cache (`intro` #1)** : **1m 13s**.
+
+---
+
+## 2. Optimisation — Cache
+
+### Mise en place
+Remise en place du step `actions/cache@v4` sur `node_modules` (commits `6b4b8bb` et `f21de19`).
+
+### Analyse des 2 runs
+- **Run #2 (`opti - cache`, cache miss + sauvegarde)** : **1m 17s** (+4s vs baseline, dû à la compression et l'upload du cache en fin de job).
+- **Run #3 (`opti - cache 2`, cache hit)** : **1m 07s** (**-6s** vs baseline sans cache, **-10s** vs run #2).
+  > *Note : durées totales des runs. Les durées exactes des steps individuels (`npm i` et `Post Cache node_modules`) sont visibles dans les logs détaillés de chaque job sur GitHub Actions.*
+
+### Comment la pipeline évite un cache obsolète ?
+La clé de cache utilise le hash du lockfile :
+```yaml
+key: ${{ runner.os }}-node-${{ hashFiles('**/package-lock.json') }}
+```
+Si `package-lock.json` change (ajout/mise à jour d'une dépendance), le hash change → nouvelle clé → le cache est régénéré automatiquement.
